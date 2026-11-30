@@ -1,0 +1,29 @@
+{
+    "detect_object" : {
+        "required_affordances": ["rgb_camera"],
+        "description" : "Runs object detection on the current camera frame once. During active search this primitive SHOULD be called once per loop iteration before rotate."
+    },
+    "estimate_distance" : {
+        "required_affordances": ["depth_camera"],
+        "description" : "Estimates the depth of the target using the depth camera. Writes the depth to the target. Call this once per loop iteration to check whether the target is now visible after a rotate."
+    },
+    "rotate" : {
+        "name": "rotate",
+        "required_affordances": ["base"],
+        "description" : "Rotates the robot in place by a specified angle. MUST be used during active search when the target may not be in the current field of view."
+    },
+    "navigate_to" : {
+        "name": "navigate_to",
+        "required_affordances": ["base"],
+        "description" : "Take one bounded step toward the target. Internally performs: Reads target position from target.bbox (set by prior detect_objects), Estimates direction in robot frame, Checks for obstacles using depth data, Publishes a single ~20cm forward motion (with sideways component if avoiding), May update target.found if target leaves field of view due to course adjustment. Returns after one step. Caller is responsible for looping until target reached."
+    },
+    "scan_360" : {
+        "name": "scan_360",
+        "required_affordances": ["rgb_camera", "base"],
+        "description" : "Performs a full 360-degree sweep, running object detection at each step. Does NOT set target.found — use detect_objects for targeted search. Use this for survey intents where the goal is to enumerate what is present in the environment."
+    },
+    "get_distance_to_obstacle" : {
+        "required_affordances": ["depth_camera"],
+        "description" : "Reads the depth frame and returns the minimum distance to any obstacle in the forward-facing region of interest. Writes the result to target.distance. Use this for safety checks and obstacle-aware navigation decisions; do NOT use it to find a specific named object."
+    }
+}
