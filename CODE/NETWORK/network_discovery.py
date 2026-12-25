@@ -8,7 +8,54 @@ DISCOVERY_PORT = 37020
 HEARTBEAT_INTERVAL = 1.5
 PEER_TIMEOUT = 6.0
 
+test_path = "DATA/TEST/metadata_test"
 
+###
+# TPC connection to exchange drone profiles
+###
+async def receive_profile(reader, writer, drone_id, records):
+    try:
+        line = await asyncio.wait_for(reader.readline(), timeout=3)
+        message = json.loads(line.decode("utf-8"))
+
+        if message.get("type") != "DRONE_INFO":
+            raise ValueError("Unexpected TCP message type")
+
+        peer_id = message.get("drone_id")
+        record = message.get("record")
+        if not isinstance(peer_id, str) or not isinstance(record, dict):
+            raise ValueError("Invalid drone profile")
+
+        records[peer_id] = record
+        print(f"TCP > RECEIVED profile from: {peer_id}")
+        with open(f"{test_path}_{drone_id}.json", "w") as f:
+            json.dump(records, f, indent=2)
+    finally:
+        writer.close()
+        await writer.wait_closed()
+
+async def send_profile(ip, port, peer_id, drone_id, own_record):
+    _, writer = await asyncio.wait_for(
+        asyncio.open_connection(ip, port),
+        timeout=3,
+    )
+    try:
+        message = {
+            "type": "DRONE_INFO",
+            "drone_id": drone_id,
+            "record": own_record,
+        }
+        writer.write((json.dumps(message) + "\n").encode("utf-8"))
+        print(f"TCP > SENT profile to: {peer_id}")
+        await writer.drain()
+    finally:
+        writer.close()
+        await writer.wait_closed()
+
+
+###
+# UDP beaconing and discovery
+###
 def make_broadcast_socket() -> socket.socket:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -18,12 +65,12 @@ def make_broadcast_socket() -> socket.socket:
     return sock
 
 
-async def beacon_loop(sock: socket.socket, node_id: str, data_port: int, peers: dict):
+async def beacon_loop(sock: socket.socket, drone_id: str, data_port: int, peers: dict):
     loop = asyncio.get_running_loop()
     while True:
         payload = json.dumps({
             "type": "BEACON",
-            "node_id": node_id,
+            "drone_id": drone_id,
             "data_port": data_port,
             "peers": list(peers.keys()),
             "ts": time.time(),
@@ -33,7 +80,7 @@ async def beacon_loop(sock: socket.socket, node_id: str, data_port: int, peers: 
         await asyncio.sleep(HEARTBEAT_INTERVAL)
 
 
-async def listen_loop(sock: socket.socket, node_id: str, peers: dict):
+async def listen_loop(sock: socket.socket, drone_id: str, peers: dict, own_record: dict):
     loop = asyncio.get_running_loop()
     while True:
         data, addr = await loop.sock_recvfrom(sock, 4096)
@@ -42,8 +89,8 @@ async def listen_loop(sock: socket.socket, node_id: str, peers: dict):
         except Exception:
             continue
 
-        peer_id = msg.get("node_id")
-        if not peer_id or peer_id == node_id:
+        peer_id = msg.get("drone_id")
+        if not peer_id or peer_id == drone_id:
             continue
 
         ip = addr[0]
@@ -56,29 +103,51 @@ async def listen_loop(sock: socket.socket, node_id: str, peers: dict):
             "last_seen": time.monotonic(),
         }
         if is_new:
-            print(f"[{node_id}] JOINED peer {peer_id} at {ip}:{data_port}")
+            print(f"UDP > DISCOVERED: {peer_id}")
+            await send_profile(ip, data_port, peer_id, drone_id, own_record)
 
 
-async def prune_loop(node_id: str, peers: dict):
+async def prune_loop(drone_id: str, peers: dict, own_record: dict):
     while True:
         now = time.monotonic()
         stale = [pid for pid, info in peers.items() if now - info["last_seen"] > PEER_TIMEOUT]
         for pid in stale:
             del peers[pid]
-            print(f"[{node_id}] LOST peer {pid}")
+            print(f"UDP > LOST: {pid}")
+            with open(f"{test_path}_{drone_id}.json", "w") as f:
+                #remove the lost peer from own_record
+                own_record.pop(pid, None)
+                json.dump(own_record, f, indent=2)
+
         await asyncio.sleep(1.0)
 
 
-
-async def network_discovery(data_port: int = 5000, node_id: int = None):
+###
+# Main entry point
+###
+async def network_discovery(data_port: int = 5000, drone_id: int = None):
     # Derive from MAC/hostname in real hardware; uuid4 is fine for local multi-terminal tests
-    #node_id = f"{socket.gethostname()}-{uuid.uuid4().hex[:6]}"
+    # drone_id = f"{socket.gethostname()}-{uuid.uuid4().hex[:6]}"
     peers = {}
     sock = make_broadcast_socket()
 
-    print(f"[{node_id}] Starting discovery on UDP/{DISCOVERY_PORT}")
-    await asyncio.gather(
-        beacon_loop(sock, node_id, data_port, peers),
-        listen_loop(sock, node_id, peers),
-        prune_loop(node_id, peers),
+    # Read the json file and create the record to be sent to other drones when they join the network.
+    with open(f"DRONES/id_{drone_id}.json", "r") as f:
+        own_record = json.load(f)
+        drone_id = f"id_{drone_id}"  # Keep IDs as strings consistently
+        
+        records = {drone_id: own_record}
+
+    server = await asyncio.start_server(
+        lambda reader, writer: receive_profile(reader, writer, drone_id, records),
+        host="0.0.0.0",
+        port=data_port,
+        limit=64 * 1024,
     )
+
+    async with server:
+        await asyncio.gather(
+            beacon_loop(sock, drone_id, data_port, peers),
+            listen_loop(sock, drone_id, peers, own_record),
+            prune_loop(drone_id, peers, records),
+        )

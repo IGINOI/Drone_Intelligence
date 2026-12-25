@@ -5,7 +5,7 @@ from .network_discovery import network_discovery
 
 def select_admin(drone_id):
     # Discover the drones and everything
-    asyncio.run(network_discovery(node_id=drone_id))
+    asyncio.run(network_discovery(data_port=5000+drone_id, drone_id=drone_id))
     
     # TODO: select the admin node
     elect_admin()
