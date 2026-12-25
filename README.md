@@ -20,7 +20,9 @@ This program reads the metadata and the primitives, it then takes higher level t
 
 ## The Metadata
 1. [Drone Specifics](./DRONES)\
-The files in this folder are read only from the drones of which they are subject. Basically is means that when the code is run, an input is given that tells which drone
+Contains the affordances file for every available drone.\
+In a python simulation the script takes as input the drone id to be simulated.\ 
+In a real-world implementation, this folder is substituted by a single file: "my_affordances.json". This is the file that the drone should share with the others. 
 
 2. [Drone Metadata](./DATA/metadata.json)\
 This file contains for every drone the metadata and the affordances.

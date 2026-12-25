@@ -1,15 +1,15 @@
 import argparse
-from CODE import distribute_task, select_admin
-
+from CODE.NETWORK import select_admin
+from CODE.TASK_DECOMPOSITION.distribute_task import distribute_task
 
 
 
 
 def main(drone_id):
-    # The following code is used to share information between the drones, and set to "TRUE" the metadata of the drone that is selected as admin.
+    # Network discovery and admin election
     select_admin(drone_id)
 
-    # The following function uses the information shared by the drones to distribute the taksks among the drones.
+    # Task subdivision and distribution among drones
     distribute_task()
 
 
