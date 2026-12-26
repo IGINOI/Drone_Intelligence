@@ -1,16 +1,24 @@
 import argparse
 import asyncio
+import json
 from CODE.NETWORK import select_admin
 from CODE.TASK_DECOMPOSITION.distribute_task import distribute_task
+from CODE.SIMULATION.simulation import run_drone
+
 
 
 async def main(drone_id):
-    await asyncio.gather(
-        # Network discovery and admin election
-        select_admin(drone_id),
-        # Task subdivision and distribution among drones
-        distribute_task()
-    )
+    
+    async with asyncio.TaskGroup() as tg:
+        services = [
+            tg.create_task(select_admin(f"id_{drone_id}")),
+            tg.create_task(distribute_task()),
+        ]
+
+        await run_drone(f"id_{drone_id}")  # Returns when the simulated battery is empty
+
+        for task in services:
+            task.cancel()
 
     
     

@@ -110,7 +110,7 @@ async def listen_loop(sock: socket.socket, drone_id: str, peers: dict, own_recor
             await send_profile(ip, data_port, peer_id, drone_id, own_record)
 
 
-async def prune_loop(drone_id: str, peers: dict, own_record: dict, check_admin: asyncio.Event):
+async def prune_loop(drone_id: str, peers: dict, records: dict, check_admin: asyncio.Event):
     while True:
         now = time.monotonic()
         stale = [pid for pid, info in peers.items() if now - info["last_seen"] > PEER_TIMEOUT]
@@ -119,8 +119,8 @@ async def prune_loop(drone_id: str, peers: dict, own_record: dict, check_admin: 
             print(f"UDP > LOST: {pid}")
             with open(f"{test_path}_{drone_id}.json", "w") as f:
                 #remove the lost peer from own_record
-                own_record.pop(pid, None)
-                json.dump(own_record, f, indent=2)
+                records.pop(pid, None)
+                json.dump(records, f, indent=2)
                 check_admin.set()  # Notify the admin election process that a peer has been lost
         await asyncio.sleep(1.0)
 
@@ -128,16 +128,18 @@ async def prune_loop(drone_id: str, peers: dict, own_record: dict, check_admin: 
 ###
 # Main entry point
 ###
-async def network_discovery(data_port: int = 5000, drone_id: int = None, check_admin: asyncio.Event = None):
+async def network_discovery(data_port: int = 5000, drone_id: str = None, check_admin: asyncio.Event = None):
     # Derive from MAC/hostname in real hardware; uuid4 is fine for local multi-terminal tests
     # drone_id = f"{socket.gethostname()}-{uuid.uuid4().hex[:6]}"
     peers = {}
     sock = make_broadcast_socket()
 
     # Read the json file and create the record to be sent to other drones when they join the network.
-    with open(f"DRONES/id_{drone_id}.json", "r") as f:
+    # re-run the code to update the record with new affordances and metadata.
+    
+    with open(f"DRONES/TEST/{drone_id}.json", "r") as f:
         own_record = json.load(f)
-        drone_id = f"id_{drone_id}"  # Keep IDs as strings consistently
+          # Keep IDs as strings consistently
         
         records = {drone_id: own_record}
 

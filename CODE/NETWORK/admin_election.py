@@ -1,5 +1,4 @@
 import json
-import asyncio
 
 
 async def elect_admin(drone_id, check_admin):
@@ -15,6 +14,8 @@ async def elect_admin(drone_id, check_admin):
             data = json.load(f)
         
         new_peer_ids = list(data.keys())
+
+        # If new costellation is detected
         if new_peer_ids != peer_ids:
             peer_ids = new_peer_ids
 
