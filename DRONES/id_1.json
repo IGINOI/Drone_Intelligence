@@ -11,7 +11,7 @@
             "comp_capability": true
         },
         "dynamic": {
-            "est_remining_min": 15
+            "est_remining_min": 5
         }
     }
 }

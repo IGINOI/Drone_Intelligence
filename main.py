@@ -1,16 +1,19 @@
 import argparse
+import asyncio
 from CODE.NETWORK import select_admin
 from CODE.TASK_DECOMPOSITION.distribute_task import distribute_task
 
 
+async def main(drone_id):
+    await asyncio.gather(
+        # Network discovery and admin election
+        select_admin(drone_id),
+        # Task subdivision and distribution among drones
+        distribute_task()
+    )
 
-
-def main(drone_id):
-    # Network discovery and admin election
-    select_admin(drone_id)
-
-    # Task subdivision and distribution among drones
-    distribute_task()
+    
+    
 
 
 if __name__ == "__main__":
@@ -19,4 +22,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     
     
-    main(args.drone)
+    asyncio.run(main(args.drone))

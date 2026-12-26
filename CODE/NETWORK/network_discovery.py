@@ -13,7 +13,7 @@ test_path = "DATA/TEST/metadata_test"
 ###
 # TPC connection to exchange drone profiles
 ###
-async def receive_profile(reader, writer, drone_id, records):
+async def receive_profile(reader, writer, drone_id, records, check_admin):
     try:
         line = await asyncio.wait_for(reader.readline(), timeout=3)
         message = json.loads(line.decode("utf-8"))
@@ -30,6 +30,9 @@ async def receive_profile(reader, writer, drone_id, records):
         print(f"TCP > RECEIVED profile from: {peer_id}")
         with open(f"{test_path}_{drone_id}.json", "w") as f:
             json.dump(records, f, indent=2)
+        check_admin.set()  # Notify the admin election process that a new profile has been received
+
+        
     finally:
         writer.close()
         await writer.wait_closed()
@@ -107,7 +110,7 @@ async def listen_loop(sock: socket.socket, drone_id: str, peers: dict, own_recor
             await send_profile(ip, data_port, peer_id, drone_id, own_record)
 
 
-async def prune_loop(drone_id: str, peers: dict, own_record: dict):
+async def prune_loop(drone_id: str, peers: dict, own_record: dict, check_admin: asyncio.Event):
     while True:
         now = time.monotonic()
         stale = [pid for pid, info in peers.items() if now - info["last_seen"] > PEER_TIMEOUT]
@@ -118,14 +121,14 @@ async def prune_loop(drone_id: str, peers: dict, own_record: dict):
                 #remove the lost peer from own_record
                 own_record.pop(pid, None)
                 json.dump(own_record, f, indent=2)
-
+                check_admin.set()  # Notify the admin election process that a peer has been lost
         await asyncio.sleep(1.0)
 
 
 ###
 # Main entry point
 ###
-async def network_discovery(data_port: int = 5000, drone_id: int = None):
+async def network_discovery(data_port: int = 5000, drone_id: int = None, check_admin: asyncio.Event = None):
     # Derive from MAC/hostname in real hardware; uuid4 is fine for local multi-terminal tests
     # drone_id = f"{socket.gethostname()}-{uuid.uuid4().hex[:6]}"
     peers = {}
@@ -138,8 +141,12 @@ async def network_discovery(data_port: int = 5000, drone_id: int = None):
         
         records = {drone_id: own_record}
 
+    # Insert the own_record into the records dictionary and save it to the json file
+    with open(f"{test_path}_{drone_id}.json", "w") as f:
+        json.dump(records, f, indent=2)
+
     server = await asyncio.start_server(
-        lambda reader, writer: receive_profile(reader, writer, drone_id, records),
+        lambda reader, writer: receive_profile(reader, writer, drone_id, records, check_admin),
         host="0.0.0.0",
         port=data_port,
         limit=64 * 1024,
@@ -149,5 +156,5 @@ async def network_discovery(data_port: int = 5000, drone_id: int = None):
         await asyncio.gather(
             beacon_loop(sock, drone_id, data_port, peers),
             listen_loop(sock, drone_id, peers, own_record),
-            prune_loop(drone_id, peers, records),
+            prune_loop(drone_id, peers, records, check_admin),
         )
