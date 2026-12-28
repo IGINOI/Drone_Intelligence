@@ -1,7 +1,16 @@
+import asyncio
 import json
-
+from CODE.NETWORK.network_discovery import share_info
+from CODE.config import PEER_TIMEOUT
+from CODE.config import metadata_snapshot_path
 
 async def elect_admin(drone_id, check_admin):
+    """
+    Elects the admin and updates the metadata file.
+    Args:
+        drone_id (int): The ID of the current drone.
+        check_admin (asyncio.Event): An event that signals when to check for admin election.
+    """
     peer_ids = []
 
     while True:
@@ -9,23 +18,22 @@ async def elect_admin(drone_id, check_admin):
         await check_admin.wait()
         check_admin.clear()
 
-        # Start admin election
-        with open(f"DATA/TEST/metadata_test_id_{drone_id}.json", "r") as f:
-            data = json.load(f)
+        # Wait to ensure all drones have shared their profiles
+        await asyncio.sleep(PEER_TIMEOUT)
         
-        new_peer_ids = list(data.keys())
+        # Read peer profiles
+        with open(metadata_snapshot_path(drone_id), "r") as f:
+            data = json.load(f)
+        peer_ids = list(data.keys())
 
-        # If new costellation is detected
-        if new_peer_ids != peer_ids:
-            peer_ids = new_peer_ids
-
-            # Find the drone with the longest remaining life
-            id_longer_life = max(peer_ids, key=lambda peer_id: data[peer_id]["affordances"]["dynamic"]["est_remining_min"])
-            print(f"ADM > Admin: {id_longer_life}")
-            # Elect the drone with the longest remaining life as the admin
-            with open(f"DATA/TEST/metadata_test_id_{drone_id}.json", "w") as f:
-                data[id_longer_life]["metadata"]["admin"] = True
-                
-                json.dump(data, f, indent=2)
+        # Find the drone with the longest remaining life
+        id_longer_life = max(peer_ids, key=lambda peer_id: data[peer_id]["affordances"]["dynamic"]["est_remining_min"])
+        
+        # Elect the drone with the longest remaining life as the admin
+        with open(metadata_snapshot_path(drone_id), "w") as f:
+            data[id_longer_life]["metadata"]["admin"] = True
+            json.dump(data, f, indent=2)
+        
+        print(f"ADM > Admin: {id_longer_life}")
         
         

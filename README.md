@@ -1,5 +1,5 @@
 # Drone Intelligence
-## Destription
+## Description
 This repository presents the code for our solution to the "Drone Intelligence" problem, the final project of the "Machine Learning for Embedded Systems" course at TalTech university.\
 The idea is that a set of drones, given a set of primitivies and affordance, should connect to each other in a network, select the admin and subdivide an "high-level" task among different drones to take full advantage of their primitives.
 
@@ -7,14 +7,28 @@ The idea is that a set of drones, given a set of primitivies and affordance, sho
 
 ## The Code
 1. [main](main.py)\
-High level controller that calls the other functions
+Entry point the drone
 
-2. [Admin Selector](./CODE/select_admin.py)\
-This program takes care of "creating the network" of drones, by sharing information between drones and selecting the admin.\
-The admin is selected by flagging "True" the admin field.
+2. [config](./CODE/config.py)\
+Contains the varibales and path used throughout the code.\
+Examples are the hearthbeat of the drone beacon or the time before a drone is considered lost
 
-3. [Task Subdivisor](./CODE/distribute_task.py)\
-This program reads the metadata and the primitives, it then takes higher level tasks and subdivides them between dronesusing such information.
+3. [simulator](./CODE/SIMULATION/simulation.py)
+
+3. Network Management
+    - [__init\_\_](./CODE/NETWORK/__init__.py)\
+    Wroks as an entrypoint for the network management and admin selection
+    
+    -  [network manager](./CODE/NETWORK/network_discovery.py)\
+    Takes care or beaconing its presence to enter in a network and to share its affordances
+
+    -  [admin selector](./CODE/NETWORK/admin_election.py)\
+    Reads the metadata file contaning the affordances of every other peer in the network and decides which one is the best suited for being the admin
+
+3. Task Decomposition
+    - [task distributor](./CODE/TASK_DECOMPOSITION/distribute_task.py)\
+    Receives a task to decompose
+
 
 
 
