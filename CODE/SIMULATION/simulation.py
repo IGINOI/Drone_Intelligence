@@ -1,6 +1,6 @@
 import json
 import asyncio
-from ..config import BATTERY_DRAIN_INTERVAL
+from ..config import BATTERY_DRAIN_INTERVAL, BS_ID
 from ..config import drone_profile_path
 
 
@@ -39,7 +39,7 @@ def drone_battery(drone_id):
 
 
 
-async def run_drone(drone_id):
+async def run_drone(drone_id: int):
     """
     Simulates the drone's operation until its battery is empty.
     Args:
@@ -48,8 +48,9 @@ async def run_drone(drone_id):
     # Loop that simulates drone life
     while True:
         # Simulate battery drain
-        if drone_battery(drone_id):
-            return
+        if drone_id != BS_ID:
+            if drone_battery(drone_id):
+                break
 
         # TODO?: Simulate position
         # TODO?: Simulate velocity

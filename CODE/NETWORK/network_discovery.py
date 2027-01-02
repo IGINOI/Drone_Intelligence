@@ -54,6 +54,7 @@ async def receive_profile(reader, writer, drone_id, peers, records, check_admin)
 
         new_peer = peer_id not in records
 
+        record["metadata"]["myself"] = False
         records[peer_id] = record
         print(f"TCP > RECEIVED profile from: {peer_id}")
         with open(metadata_snapshot_path(drone_id), "w") as f:

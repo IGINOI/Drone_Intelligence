@@ -3,7 +3,7 @@ from .admin_election import elect_admin
 from .network_discovery import network_discovery
 from ..config import TCP_DATA_PORT_BASE
 
-async def select_admin(drone_id):
+async def select_admin(drone_id: int):
     """
     Entry point for the drone to discover the network and elect an admin.
     Args:
